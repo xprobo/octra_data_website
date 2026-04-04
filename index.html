@@ -345,7 +345,7 @@
     }
 
     .lb-table th {
-      background: #F7F8FA;
+      background: transparent;
       color: #8C9DB6;
       font-weight: 600;
       padding: 6px 20px;
@@ -718,7 +718,9 @@
           const c = d.count || 0;
           const enc = vis.enc ? (d.encrypted_count || 0) : 0;
           const rej = vis.rej ? (d.rejected_count || 0) : 0;
-          maxVal = Math.max(maxVal, c, enc, rej, 1);
+          const fil = d.filtered_count || 0;
+          const baseForMax = vis.filt ? c : (c - fil);
+          maxVal = Math.max(maxVal, baseForMax, enc, rej, 1);
         } else {
           maxVal = Math.max(maxVal, d.count || 0, d.encrypted_count || 0, d.rejected_count || 0, 1);
         }
@@ -752,8 +754,9 @@
             const c = d.count || 0;
             const enc = vis.enc ? (d.encrypted_count || 0) : 0;
             const rej = vis.rej ? (d.rejected_count || 0) : 0;
-            const fil = vis.filt ? (d.filtered_count || 0) : 0;
-            let stack = T(c);
+            const fil = d.filtered_count || 0;
+            const baseStack = vis.filt ? c : (c - fil);
+            let stack = T(baseStack);
             if (vis.filt && vis.all && fil > 0) stack += T(fil);
             maxPeakFrac = Math.max(maxPeakFrac, stack, vis.enc ? T(enc) : 0, vis.rej ? T(rej) : 0);
           }
@@ -789,7 +792,10 @@
         const rx = Math.round(bx);
         const rw = Math.round(barW);
         const vs = activeSection === 'txs' ? txVertScale : 1;
-        const baseCount = d.count;
+        const filCount = d.filtered_count || 0;
+        const baseCount = activeSection === 'txs' && !vis.filt
+          ? ((d.count || 0) - filCount)
+          : d.count;
         const bhDraw = baseCount > 0 ? Math.max(1, Math.round(T(baseCount) * cH * vs)) : 0;
         const byDraw = Math.round(PT + cH - bhDraw);
         const frontVal = activeSection === 'users' ? (d.new_user_count || 0)
@@ -868,9 +874,9 @@
           ? 'unique accounts: ' + d.count.toLocaleString() + (neu > 0 ? '<br>new accounts: ' + neu.toLocaleString() : '')
           : activeSection === 'revenue'
             ? 'revenue: ' + d.count.toLocaleString(undefined, { maximumFractionDigits: 3 }) + ' OCT<br>txs: ' + (d.tx_count || 0).toLocaleString()
-            : 'confirmed txs: ' + d.count.toLocaleString() + '<br>vol: ' + d.volume.toLocaleString(undefined, { maximumFractionDigits: 3 }) + ' OCT'
+            : 'confirmed txs: ' + d.count.toLocaleString() + '<br>real: ' + ((d.count || 0) - fil).toLocaleString() + '<br>vol: ' + d.volume.toLocaleString(undefined, { maximumFractionDigits: 3 }) + ' OCT'
             + (enc > 0 ? '<br>encrypted txs: ' + enc.toLocaleString() + '<br>encrypted vol: ' + evol.toLocaleString(undefined, { maximumFractionDigits: 3 }) + ' OCT' : '')
-            + (fil > 0 ? '<br>filtered (bot-labeled): ' + fil.toLocaleString() + (filenc > 0 ? '<br>filtered encrypted: ' + filenc.toLocaleString() : '') : '')
+            + (fil > 0 ? '<br>filtered: ' + fil.toLocaleString() + (filenc > 0 ? '<br>filtered encrypted: ' + filenc.toLocaleString() : '') : '')
             + (rej > 0 ? '<br>rejected txs: ' + rej.toLocaleString() : '')
             + (rejenc > 0 ? '<br>rejected encrypted txs: ' + rejenc.toLocaleString() : '');
         tooltip.innerHTML = '<b>' + d.bucket + '</b><br>' + body;
@@ -930,7 +936,7 @@
 
         html += `<tr>
       <td class="col-rank">${i + 1}</td>
-      <td class="col-addr" title="${row.address}"><a href="https://octrascan.io/address.html?addr=${row.address}" target="_blank">${addrShort}</a></td>
+      <td class="col-addr"><a href="https://octrascan.io/address.html?addr=${row.address}" target="_blank">${addrShort}</a></td>
       <td class="col-label">${lblHtml}</td>
       <td class="col-val">${val}</td>
     </tr>`;
