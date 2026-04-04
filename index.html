@@ -228,6 +228,12 @@
       flex-shrink: 0
     }
 
+    .legend-item .swatch.swatch-filt {
+      background: #E8EBF0;
+      border: none;
+      box-sizing: border-box
+    }
+
     .legend-item.off .swatch {
       opacity: 0.25
     }
@@ -499,6 +505,10 @@
           <div class="swatch" style="background:#111"></div><span>rejected</span><span class="leg-num"
             id="leg-num-rej"></span>
         </div>
+        <div class="legend-item off" id="leg-filt" onclick="toggleLegend('filt')">
+          <div class="swatch swatch-filt"></div><span>filtered</span><span class="leg-num"
+            id="leg-num-filt"></span>
+        </div>
       </div>
       <div id="leg-set-users" style="display:none">
         <div class="legend-item" id="leg-uniq" onclick="toggleLegend('uniq')">
@@ -637,10 +647,10 @@
     let chartData = [];
     let barRects = [];
     let hoveredIdx = -1;
-    const vis = { all: true, enc: true, rej: true, uniq: true, new: true };
+    const vis = { all: true, enc: true, rej: true, filt: false, uniq: true, new: true };
 
     function updateLegendCounts(data) {
-      const ids = ['all', 'enc', 'rej', 'uniq', 'new'];
+      const ids = ['all', 'enc', 'rej', 'filt', 'uniq', 'new'];
       if (!data || !data.length) {
         ids.forEach(k => { document.getElementById('leg-num-' + k).textContent = ''; });
         return;
@@ -648,17 +658,20 @@
       const total = data.reduce((a, d) => a + (d.count || 0), 0);
       const enc = data.reduce((a, d) => a + (d.encrypted_count || 0), 0);
       const rej = data.reduce((a, d) => a + (d.rejected_count || 0), 0);
+      const fil = data.reduce((a, d) => a + (d.filtered_count || 0), 0);
       const neu = data.reduce((a, d) => a + (d.new_user_count || 0), 0);
       if (activeSection === 'txs') {
         document.getElementById('leg-num-all').textContent = total.toLocaleString();
         document.getElementById('leg-num-enc').textContent = enc.toLocaleString();
         document.getElementById('leg-num-rej').textContent = rej.toLocaleString();
+        document.getElementById('leg-num-filt').textContent = fil.toLocaleString();
         document.getElementById('leg-num-uniq').textContent = '';
         document.getElementById('leg-num-new').textContent = '';
       } else if (activeSection === 'users') {
         document.getElementById('leg-num-all').textContent = '';
         document.getElementById('leg-num-enc').textContent = '';
         document.getElementById('leg-num-rej').textContent = '';
+        document.getElementById('leg-num-filt').textContent = '';
         document.getElementById('leg-num-uniq').textContent = neu.toLocaleString();
         document.getElementById('leg-num-new').textContent = 'time-based';
       }
@@ -695,16 +708,21 @@
         return;
       }
 
-      const allVals = data.map(d => {
-        const showBase = activeSection === 'txs' ? vis.all : activeSection === 'users' ? vis.uniq : true;
-        const showFront = activeSection === 'txs' ? vis.enc : activeSection === 'users' ? vis.new : false;
-        const frontVal = activeSection === 'users' ? (d.new_user_count || 0) : (d.encrypted_count || 0);
-        const base = showBase ? d.count : 0;
-        const front = showFront ? frontVal : 0;
-        const rej = (activeSection === 'txs' && vis.rej) ? (d.rejected_count || 0) : 0;
-        return Math.max(base, front, rej, 1);
-      });
-      const maxVal = Math.max(...allVals, 1);
+      let maxVal = 1;
+      for (const d of data) {
+        if (activeSection === 'users') {
+          const base = vis.uniq ? (d.count || 0) : 0;
+          const front = vis.new ? (d.new_user_count || 0) : 0;
+          maxVal = Math.max(maxVal, base, front, 1);
+        } else if (activeSection === 'txs') {
+          const c = d.count || 0;
+          const enc = vis.enc ? (d.encrypted_count || 0) : 0;
+          const rej = vis.rej ? (d.rejected_count || 0) : 0;
+          maxVal = Math.max(maxVal, c, enc, rej, 1);
+        } else {
+          maxVal = Math.max(maxVal, d.count || 0, d.encrypted_count || 0, d.rejected_count || 0, 1);
+        }
+      }
       let scaleVal = maxVal;
       if (activeSection === 'revenue') {
         const sorted = data.map(d => d.count).filter(v => v > 0).sort((a, b) => a - b);
@@ -718,6 +736,7 @@
       const logRef = Math.log10(maxVal + 1);
 
       let T, gridVals;
+      let txVertScale = 1;
       if (activeSection === 'users' || activeSection === 'txs') {
         T = v => maxVal > 0 ? Math.sqrt(Math.max(0, v) / maxVal) : 0;
         gridVals = [0];
@@ -726,6 +745,19 @@
           const rawV = maxVal * (k / 4) * (k / 4);
           const m = Math.pow(10, Math.floor(Math.log10(rawV || 1)));
           gridVals.push(Math.round(rawV / m) * m);
+        }
+        if (activeSection === 'txs') {
+          let maxPeakFrac = 0;
+          for (const d of data) {
+            const c = d.count || 0;
+            const enc = vis.enc ? (d.encrypted_count || 0) : 0;
+            const rej = vis.rej ? (d.rejected_count || 0) : 0;
+            const fil = vis.filt ? (d.filtered_count || 0) : 0;
+            let stack = T(c);
+            if (vis.filt && vis.all && fil > 0) stack += T(fil);
+            maxPeakFrac = Math.max(maxPeakFrac, stack, vis.enc ? T(enc) : 0, vis.rej ? T(rej) : 0);
+          }
+          if (maxPeakFrac > 1) txVertScale = 1 / maxPeakFrac;
         }
       } else {
         T = v => logRef > 0 ? Math.log10(Math.max(0, v) + 1) / logRef : 0;
@@ -754,27 +786,43 @@
 
       data.forEach((d, i) => {
         const bx = PL + i * (barW + gap);
-        const bh = Math.max(d.count > 0 ? 1 : 0, T(d.count) * cH);
-        const by = PT + cH - bh;
+        const rx = Math.round(bx);
+        const rw = Math.round(barW);
+        const vs = activeSection === 'txs' ? txVertScale : 1;
+        const baseCount = d.count;
+        const bhDraw = baseCount > 0 ? Math.max(1, Math.round(T(baseCount) * cH * vs)) : 0;
+        const byDraw = Math.round(PT + cH - bhDraw);
         const frontVal = activeSection === 'users' ? (d.new_user_count || 0)
           : activeSection === 'txs' ? (d.encrypted_count || 0)
             : 0;
-        const fbh = frontVal > 0 ? Math.max(1, T(frontVal) * cH) : 0;
+        const fbh = frontVal > 0 ? Math.max(1, Math.round(T(frontVal) * cH * vs)) : 0;
+        const fty = Math.round(PT + cH - fbh);
         const rejVal = activeSection === 'txs' ? (d.rejected_count || 0) : 0;
-        const rbh = rejVal > 0 ? Math.max(1, T(rejVal) * cH) : 0;
-        const rby = PT + cH - rbh;
+        const rbh = rejVal > 0 ? Math.max(1, Math.round(T(rejVal) * cH * vs)) : 0;
+        const rby = Math.round(PT + cH - rbh);
+        const filtVal = activeSection === 'txs' ? (d.filtered_count || 0) : 0;
+        const fhDraw = filtVal > 0 ? Math.max(1, Math.round(T(filtVal) * cH * vs)) : 0;
+        const filtTopBottom = Math.round(PT + cH - fhDraw);
 
         const showBase = activeSection === 'txs' ? vis.all : activeSection === 'users' ? vis.uniq : true;
         const showFront = activeSection === 'txs' ? vis.enc : activeSection === 'users' ? vis.new : true;
-        const bars = [
-          showBase ? { h: bh, y: by, base: (i === hoveredIdx) ? '#C0C6D0' : '#8C9DB6' } : null,
-          showFront ? { h: fbh, y: PT + cH - fbh, base: (i === hoveredIdx) ? '#516E9A' : '#3B567F' } : null,
-          (vis.rej && activeSection === 'txs') ? { h: rbh, y: rby, base: (i === hoveredIdx) ? '#444' : '#111' } : null,
-        ].filter(b => b && b.h > 0).sort((a, b) => b.h - a.h);
 
-        for (const bar of bars) {
-          ctx.fillStyle = bar.base;
-          ctx.fillRect(Math.round(bx), Math.round(bar.y), Math.round(barW), Math.round(bar.h));
+        if (showBase && bhDraw > 0) {
+          ctx.fillStyle = (i === hoveredIdx) ? '#C0C6D0' : '#8C9DB6';
+          ctx.fillRect(rx, byDraw, rw, bhDraw);
+        }
+        if (showFront && fbh > 0) {
+          ctx.fillStyle = (i === hoveredIdx) ? '#516E9A' : '#3B567F';
+          ctx.fillRect(rx, fty, rw, fbh);
+        }
+        if (vis.rej && activeSection === 'txs' && rbh > 0) {
+          ctx.fillStyle = (i === hoveredIdx) ? '#444' : '#111';
+          ctx.fillRect(rx, rby, rw, rbh);
+        }
+        if (vis.filt && activeSection === 'txs' && filtVal > 0 && fhDraw > 0) {
+          const filtTop = (showBase && bhDraw > 0) ? (byDraw - fhDraw) : filtTopBottom;
+          ctx.fillStyle = (i === hoveredIdx) ? '#D8DDE6' : '#E8EBF0';
+          ctx.fillRect(rx, filtTop, Math.max(1, rw), fhDraw);
         }
 
         barRects.push({ x: bx, w: barW + gap, idx: i });
@@ -814,12 +862,15 @@
         const neu = d.new_user_count || 0;
         const rej = d.rejected_count || 0;
         const rejenc = d.rejected_encrypted_count || 0;
+        const fil = d.filtered_count || 0;
+        const filenc = d.filtered_encrypted_count || 0;
         const body = activeSection === 'users'
           ? 'unique accounts: ' + d.count.toLocaleString() + (neu > 0 ? '<br>new accounts: ' + neu.toLocaleString() : '')
           : activeSection === 'revenue'
             ? 'revenue: ' + d.count.toLocaleString(undefined, { maximumFractionDigits: 3 }) + ' OCT<br>txs: ' + (d.tx_count || 0).toLocaleString()
-            : 'all txs: ' + d.count.toLocaleString() + '<br>vol: ' + d.volume.toLocaleString(undefined, { maximumFractionDigits: 3 }) + ' OCT'
+            : 'confirmed txs: ' + d.count.toLocaleString() + '<br>vol: ' + d.volume.toLocaleString(undefined, { maximumFractionDigits: 3 }) + ' OCT'
             + (enc > 0 ? '<br>encrypted txs: ' + enc.toLocaleString() + '<br>encrypted vol: ' + evol.toLocaleString(undefined, { maximumFractionDigits: 3 }) + ' OCT' : '')
+            + (fil > 0 ? '<br>filtered (bot-labeled): ' + fil.toLocaleString() + (filenc > 0 ? '<br>filtered encrypted: ' + filenc.toLocaleString() : '') : '')
             + (rej > 0 ? '<br>rejected txs: ' + rej.toLocaleString() : '')
             + (rejenc > 0 ? '<br>rejected encrypted txs: ' + rejenc.toLocaleString() : '');
         tooltip.innerHTML = '<b>' + d.bucket + '</b><br>' + body;
