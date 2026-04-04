@@ -398,12 +398,12 @@
       max-width: 120px
     }
 
-    .lb-table .label-badge {
+    /* .lb-table .label-badge {
       background: #E5E9EF;
       padding: 2px 6px;
       border-radius: 3px;
       color: #3B567F
-    }
+    } */
 
     @media(max-width:600px) {
       body {
@@ -581,6 +581,37 @@
       const res = await fetch(STATS_URLS[activeNetwork]);
       if (!res.ok) throw new Error('HTTP ' + res.status);
       cachedPayload = await res.json();
+
+      // Manual adjustment for bugged RPC revenue
+      if (activeNetwork === 'mainnet' && cachedPayload.revenue_charts) {
+        const fixes = {
+          DAY: {
+            '2026-02-26': 2 * 999.999,
+            '2026-02-27': 2067 * 999.999,
+            '2026-03-01': 1 * 999.999
+          },
+          WEEK: {
+            '2026-02-22': 2069 * 999.999,
+            '2026-03-01': 1 * 999.999
+          },
+          MONTH: {
+            '2026-02': 2069 * 999.999,
+            '2026-03': 1 * 999.999
+          }
+        };
+
+        for (const [tf, tfFixes] of Object.entries(fixes)) {
+          if (cachedPayload.revenue_charts[tf]) {
+            cachedPayload.revenue_charts[tf] = cachedPayload.revenue_charts[tf].map(d => {
+              if (tfFixes[d.bucket]) {
+                d.count = Math.max(0, d.count - tfFixes[d.bucket]);
+              }
+              return d;
+            });
+          }
+        }
+      }
+
       return cachedPayload;
     }
 
