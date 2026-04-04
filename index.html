@@ -530,8 +530,8 @@
     </div>
     <div class="lb-wrap" id="lb-wrap">
       <div class="lb-tabs">
-        <button id="lb-tab-balances" class="active" onclick="setLbTab('balances')">top 50 by balance</button>
-        <button id="lb-tab-txs" onclick="setLbTab('txs')">top 50 by tx count</button>
+        <button id="lb-tab-balances" class="active" onclick="setLbTab('balances')">top 100 by balance</button>
+        <button id="lb-tab-txs" onclick="setLbTab('txs')">top 100 by tx count</button>
       </div>
       <div class="lb-content" id="lb-content">
         <table class="lb-table">
@@ -630,7 +630,9 @@
       const srcMap = { txs: 'charts', users: 'user_charts', revenue: 'revenue_charts' };
       const src = cachedPayload[srcMap[activeSection]];
       if (!src) return [];
-      return src[tf] || [];
+      const rows = src[tf] || [];
+      const minBucket = tf === 'MONTH' ? '2025-01' : '2025-01-01';
+      return rows.filter(d => d.bucket >= minBucket);
     }
 
     function fmtNum(n) {
