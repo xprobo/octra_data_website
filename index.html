@@ -30,7 +30,7 @@
       width: 100%;
       max-width: 1050px;
       background: #fff;
-      border: 1px solid #D0D7E2;
+      border: 0px solid #D0D7E2;
       overflow: hidden;
       display: flex;
       flex-direction: column;
@@ -67,6 +67,10 @@
       color: #3B567F
     }
 
+    .octra-stats {
+      border: 0px solid #D0D7E2
+    }
+
     .stats-row {
       display: flex;
       border-bottom: 0px solid #D0D7E2
@@ -95,6 +99,29 @@
       font-weight: 600;
       color: #3B567F;
       margin-top: 2px
+    }
+
+    .chart-panel {
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      background: #fff;
+      border: 0px solid #D0D7E2
+    }
+
+    .panel-gap {
+      height: 12px;
+      flex-shrink: 0;
+      background: #F0F2F5
+    }
+
+    .table-panel {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      background: #fff;
+      border: 1px solid #D0D7E2
     }
 
     .section-bar {
@@ -132,35 +159,70 @@
       color: #3B567F
     }
 
-    .tf-bar {
+    .chart-controls-row {
       display: flex;
-      border-bottom: 0px solid #D0D7E2;
-      background: #F7F8FA
+      align-items: stretch;
+      width: 100%;
+      background: #E5E9EF;
+      border-top: 0px solid #D0D7E2
     }
 
-    .tf-bar button {
+    .chart-controls-panel {
       flex: 1;
-      padding: 4px 0;
+      min-width: 0;
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 8px
+    }
+
+    .chart-controls-vrule {
+      width: 1px;
+      flex-shrink: 0;
+      background: #D0D7E2;
+      align-self: stretch;
+      margin: 0px;
+    }
+
+    .chart-controls-panel .cc-label {
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 16px;
+      color: #8C9DB6;
+      letter-spacing: 0.5px;
+      text-transform: lowercase;
+      flex-shrink: 0
+    }
+
+    .tf-bar,
+    .range-bar {
+      display: inline-flex;
+      border: none;
+      background: transparent;
+      margin-top: 0px;
+      margin-bottom: 0px;
+    }
+
+    .tf-bar button,
+    .range-bar button {
+      padding: 0px 6px;
       font-size: 11px;
       font-weight: 500;
+      line-height: 1;
       border: none;
       background: transparent;
       cursor: pointer;
       color: #8C9DB6;
-      border-bottom: 2px solid transparent;
-      transition: all 0.12s;
-      letter-spacing: 0.5px
+      letter-spacing: 0.5px;
+      text-transform: lowercase;
     }
 
-    .tf-bar button.active {
+    .tf-bar button.active,
+    .range-bar button.active {
       color: #3B567F;
-      border-bottom-color: #3B567F;
-      background: #fff
-    }
-
-    .tf-bar button:hover:not(.active) {
-      background: #E5E9EF;
-      color: #3B567F
+      font-weight: 700;
     }
 
     .chart-wrap {
@@ -198,17 +260,21 @@
     .legend-bar {
       display: none;
       padding: 8px 20px;
-      background: #E5E9EF;
-      border-top: 1px solid #D0D7E2
+      background: #fff;
+      border-top: 0px solid #E5E9EF;
+      margin-top: -20px;
     }
 
     .legend-bar>div {
       display: flex;
-      gap: 16px
+      gap: 16px;
+      justify-content: center
     }
 
     .legend-bar.show {
-      display: flex
+      display: flex;
+      justify-content: center;
+      align-items: center
     }
 
     .legend-item {
@@ -279,7 +345,7 @@
     .footer-bar {
       padding: 8px 20px;
       background: #E5E9EF;
-      border-top: 1px solid #D0D7E2;
+      border-top: 0px solid #D0D7E2;
       font-size: 11px;
       color: #8C9DB6;
       display: flex;
@@ -293,6 +359,7 @@
       flex-direction: column;
       flex: 1;
       min-height: 0;
+      border: none
     }
 
     .lb-tabs {
@@ -349,7 +416,7 @@
       color: #8C9DB6;
       font-weight: 600;
       padding: 6px 20px;
-      border-bottom: 1px solid #D0D7E2;
+      border-bottom: 1px solid #efeff0;
       position: sticky;
       top: 0
     }
@@ -440,6 +507,8 @@
 
 <body>
   <div class="wrap">
+    <div style="border:1px solid #D0D7E2">
+    <div class="octra-stats">
     <div class="hdr">
       <h1>octra stats</h1>
       <button class="net-switch" id="net-switch" data-net="mainnet" onclick="switchNetwork()">
@@ -476,15 +545,12 @@
         <div class="val" id="st-revenue">...</div>
       </div>
     </div>
+    </div>
+    <div class="chart-panel">
     <div class="section-bar">
       <button id="sec-txs" onclick="setSection('txs')" class="active">transactions</button>
       <button id="sec-users" onclick="setSection('users')">accounts</button>
       <button id="sec-revenue" onclick="setSection('revenue')">network revenue</button>
-    </div>
-    <div class="tf-bar">
-      <button id="tf-MONTH" onclick="setTf('MONTH')">month</button>
-      <button id="tf-WEEK" onclick="setTf('WEEK')" class="active">week</button>
-      <button id="tf-DAY" onclick="setTf('DAY')">day</button>
     </div>
     <div class="chart-wrap" id="chart-wrap">
       <div class="chart-status show" id="chart-status">loading...</div>
@@ -528,6 +594,30 @@
         </div>
       </div>
     </div>
+    <div class="chart-controls-row" id="chart-controls">
+      <div class="chart-controls-panel">
+        <span class="cc-label">time range:</span>
+        <div class="range-bar">
+          <button id="tr-LAST_7D" onclick="setTimeRange('LAST_7D')">last 7 days</button>
+          <button id="tr-LAST_MONTH" onclick="setTimeRange('LAST_MONTH')" class="active">last month</button>
+          <button id="tr-LAST_6M" onclick="setTimeRange('LAST_6M')">last 6 months</button>
+          <button id="tr-ALL" onclick="setTimeRange('ALL')">all</button>
+        </div>
+      </div>
+      <div class="chart-controls-vrule" aria-hidden="true"></div>
+      <div class="chart-controls-panel">
+        <span class="cc-label">time frame:</span>
+        <div class="tf-bar">
+          <button id="tf-MONTH" onclick="setTf('MONTH')">month</button>
+          <button id="tf-WEEK" onclick="setTf('WEEK')" class="active">week</button>
+          <button id="tf-DAY" onclick="setTf('DAY')">day</button>
+        </div>
+      </div>
+    </div>
+    </div>
+    </div>
+    <div class="panel-gap" aria-hidden="true"></div>
+    <div class="table-panel">
     <div class="lb-wrap" id="lb-wrap">
       <div class="lb-tabs">
         <button id="lb-tab-balances" class="active" onclick="setLbTab('balances')">top 100 by balance</button>
@@ -550,6 +640,7 @@
           </tbody>
         </table>
       </div>
+    </div>
     </div>
     <div class="footer-bar">
       <span id="footer-net">octra-data.mainnet · bigquery</span>
@@ -578,12 +669,13 @@
       });
       document.getElementById('last-updated').textContent = '';
       loadStats();
-      setTf(activeTf);
+      applyChartState();
     }
 
     let cachedPayload = null;
     let activeSection = 'txs';
     let activeTf = 'WEEK';
+    let activeTimeRange = 'LAST_MONTH';
     let activeLbTab = 'balances';
 
     async function loadPayload() {
@@ -633,6 +725,25 @@
       const rows = src[tf] || [];
       const minBucket = tf === 'MONTH' ? '2025-01' : '2025-01-01';
       return rows.filter(d => d.bucket >= minBucket);
+    }
+
+    function bucketStartMs(bucket, tf) {
+      if (tf === 'MONTH') return Date.parse(bucket + '-01T12:00:00Z');
+      return Date.parse(bucket + 'T12:00:00Z');
+    }
+
+    function filterRowsByTimeRange(rows, tf) {
+      if (activeTimeRange === 'ALL' || !cachedPayload || !cachedPayload.generated_at) return rows;
+      const refMs = Date.parse(cachedPayload.generated_at);
+      if (Number.isNaN(refMs)) return rows;
+      const day = 86400000;
+      let spanMs;
+      if (activeTimeRange === 'LAST_7D') spanMs = 7 * day;
+      else if (activeTimeRange === 'LAST_MONTH') spanMs = 30 * day;
+      else if (activeTimeRange === 'LAST_6M') spanMs = 180 * day;
+      else return rows;
+      const cutoff = refMs - spanMs;
+      return rows.filter(d => bucketStartMs(d.bucket, tf) >= cutoff);
     }
 
     function fmtNum(n) {
@@ -981,17 +1092,37 @@
       document.getElementById('leg-set-users').style.display = sec === 'users' ? 'flex' : 'none';
       document.getElementById('leg-set-revenue').style.display = sec === 'revenue' ? 'flex' : 'none';
       if (sec === 'revenue') renderValidatorLine();
-      await setTf(activeTf);
+      await applyChartState();
+    }
+
+    async function setTimeRange(rangeKey) {
+      activeTimeRange = rangeKey;
+      document.querySelectorAll('.range-bar button').forEach(b => b.classList.remove('active'));
+      document.getElementById('tr-' + rangeKey).classList.add('active');
+      let tf = activeTf;
+      if (rangeKey === 'LAST_7D') tf = 'DAY';
+      else if (rangeKey === 'LAST_MONTH') tf = 'WEEK';
+      else if (rangeKey === 'LAST_6M' || rangeKey === 'ALL') tf = 'MONTH';
+      activeTf = tf;
+      document.querySelectorAll('.tf-bar button').forEach(b => b.classList.remove('active'));
+      document.getElementById('tf-' + tf).classList.add('active');
+      await applyChartState();
     }
 
     async function setTf(tf) {
       activeTf = tf;
       document.querySelectorAll('.tf-bar button').forEach(b => b.classList.remove('active'));
       document.getElementById('tf-' + tf).classList.add('active');
+      await applyChartState();
+    }
+
+    async function applyChartState() {
+      const tf = activeTf;
       setStatus('loading...');
       try {
         await loadPayload();
-        chartData = parseRows(tf);
+        const base = parseRows(tf);
+        chartData = filterRowsByTimeRange(base, tf);
         showCanvas();
         drawChart(chartData);
         updateLegendCounts(chartData);
@@ -1013,8 +1144,8 @@
         document.getElementById('st-txs').textContent = (s.total_transactions || 0).toLocaleString();
         document.getElementById('st-accounts').textContent = (s.total_accounts || 0).toLocaleString();
         document.getElementById('st-volume').textContent = (s.total_volume || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
-        document.getElementById('st-supply').textContent = (s.supply || 0).toLocaleString();
-        document.getElementById('st-enc-supply').textContent = (s.enc_supply != null ? s.enc_supply : 0).toLocaleString(undefined, { maximumFractionDigits: 0 });
+        document.getElementById('st-supply').textContent = (s.supply || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        document.getElementById('st-enc-supply').textContent = (s.enc_supply != null ? s.enc_supply : 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         const revCharts = p.revenue_charts && p.revenue_charts.DAY;
         const totalRev = revCharts ? revCharts.reduce((a, d) => a + d.count, 0) : 0;
         document.getElementById('st-revenue').textContent = totalRev.toLocaleString(undefined, { maximumFractionDigits: 2 });
@@ -1029,7 +1160,7 @@
     document.getElementById('leg-set-txs').style.display = 'flex';
     document.getElementById('leg-set-users').style.display = 'none';
     loadStats();
-    setTf('WEEK');
+    applyChartState();
   </script>
 </body>
 
