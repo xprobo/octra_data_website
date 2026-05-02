@@ -28,7 +28,7 @@
 
     .wrap {
       width: 100%;
-      max-width: 1050px;
+      max-width: 1400px;
       background: #fff;
       border: 0px solid #D0D7E2;
       overflow: hidden;
@@ -544,6 +544,14 @@
         <div class="lbl">total revenue (oct)</div>
         <div class="val" id="st-revenue">...</div>
       </div>
+      <div class="stat-box">
+        <div class="lbl">bridged to eth (oct)</div>
+        <div class="val" id="st-bridge-mint">—</div>
+      </div>
+      <div class="stat-box">
+        <div class="lbl">bridged to octra (oct)</div>
+        <div class="val" id="st-bridge-burn">—</div>
+      </div>
     </div>
     </div>
     <div class="chart-panel">
@@ -551,6 +559,7 @@
       <button id="sec-txs" onclick="setSection('txs')" class="active">transactions</button>
       <button id="sec-users" onclick="setSection('users')">accounts</button>
       <button id="sec-revenue" onclick="setSection('revenue')">network revenue</button>
+      <button id="sec-bridge" onclick="setSection('bridge')">bridge</button>
     </div>
     <div class="chart-wrap" id="chart-wrap">
       <div class="chart-status show" id="chart-status">loading...</div>
@@ -591,6 +600,16 @@
           <div class="swatch" id="leg-val-swatch" style="background:#8C9DB6;flex-shrink:0"></div>
           <span class="val-line"><span class="val-prefix" id="leg-val-prefix">validators: …</span><span class="val-addr"
               id="leg-val-addr"></span></span>
+        </div>
+      </div>
+      <div id="leg-set-bridge" style="display:none">
+        <div class="legend-item" id="leg-bridgemint" onclick="toggleLegend('bridgemint')">
+          <div class="swatch" style="background:#8C9DB6"></div><span>bridged-out (oct to eth)</span><span class="leg-num"
+            id="leg-num-bridgemint"></span>
+        </div>
+        <div class="legend-item" id="leg-bridgeburn" onclick="toggleLegend('bridgeburn')">
+          <div class="swatch" style="background:#3B567F"></div><span>bridged-in (eth to oct)</span><span class="leg-num"
+            id="leg-num-bridgeburn"></span>
         </div>
       </div>
     </div>
@@ -667,6 +686,8 @@
       ['st-epoch', 'st-txs', 'st-accounts', 'st-volume', 'st-supply', 'st-enc-supply', 'st-revenue'].forEach(function (id) {
         document.getElementById(id).textContent = '...';
       });
+      document.getElementById('st-bridge-mint').textContent = '—';
+      document.getElementById('st-bridge-burn').textContent = '—';
       document.getElementById('last-updated').textContent = '';
       loadStats();
       applyChartState();
@@ -719,10 +740,15 @@
 
     function parseRows(tf) {
       if (!cachedPayload) return [];
-      const srcMap = { txs: 'charts', users: 'user_charts', revenue: 'revenue_charts' };
-      const src = cachedPayload[srcMap[activeSection]];
-      if (!src) return [];
-      const rows = src[tf] || [];
+      let rows;
+      if (activeSection === 'bridge') {
+        rows = (cachedPayload.bridge && cachedPayload.bridge.charts && cachedPayload.bridge.charts[tf]) || [];
+      } else {
+        const srcMap = { txs: 'charts', users: 'user_charts', revenue: 'revenue_charts' };
+        const src = cachedPayload[srcMap[activeSection]];
+        if (!src) return [];
+        rows = src[tf] || [];
+      }
       const minBucket = tf === 'MONTH' ? '2025-01' : '2025-01-01';
       return rows.filter(d => d.bucket >= minBucket);
     }
@@ -760,7 +786,7 @@
     let chartData = [];
     let barRects = [];
     let hoveredIdx = -1;
-    const vis = { all: true, enc: true, rej: true, filt: false, uniq: true, new: true };
+    const vis = { all: true, enc: true, rej: true, filt: false, uniq: true, new: true, bridgemint: true, bridgeburn: true };
 
     function updateLegendCounts(data) {
       const ids = ['all', 'enc', 'rej', 'filt', 'uniq', 'new'];
@@ -780,6 +806,8 @@
         document.getElementById('leg-num-filt').textContent = fil.toLocaleString();
         document.getElementById('leg-num-uniq').textContent = '';
         document.getElementById('leg-num-new').textContent = '';
+        document.getElementById('leg-num-bridgemint').textContent = '';
+        document.getElementById('leg-num-bridgeburn').textContent = '';
       } else if (activeSection === 'users') {
         document.getElementById('leg-num-all').textContent = '';
         document.getElementById('leg-num-enc').textContent = '';
@@ -787,6 +815,21 @@
         document.getElementById('leg-num-filt').textContent = '';
         document.getElementById('leg-num-uniq').textContent = neu.toLocaleString();
         document.getElementById('leg-num-new').textContent = 'time-based';
+        document.getElementById('leg-num-bridgemint').textContent = '';
+        document.getElementById('leg-num-bridgeburn').textContent = '';
+      } else if (activeSection === 'bridge') {
+        const totalMinted = data.reduce((a, d) => a + (d.minted || 0), 0);
+        const totalBurned = data.reduce((a, d) => a + (d.burned || 0), 0);
+        document.getElementById('leg-num-all').textContent = '';
+        document.getElementById('leg-num-enc').textContent = '';
+        document.getElementById('leg-num-rej').textContent = '';
+        document.getElementById('leg-num-filt').textContent = '';
+        document.getElementById('leg-num-uniq').textContent = '';
+        document.getElementById('leg-num-new').textContent = '';
+        document.getElementById('leg-num-bridgemint').textContent =
+          totalMinted.toLocaleString(undefined, { maximumFractionDigits: 2 });
+        document.getElementById('leg-num-bridgeburn').textContent =
+          totalBurned.toLocaleString(undefined, { maximumFractionDigits: 2 });
       }
     }
 
@@ -834,6 +877,11 @@
           const fil = d.filtered_count || 0;
           const baseForMax = vis.filt ? c : (c - fil);
           maxVal = Math.max(maxVal, baseForMax, enc, rej, 1);
+        } else if (activeSection === 'bridge') {
+          maxVal = Math.max(maxVal,
+            vis.bridgemint ? (d.minted || 0) : 0,
+            vis.bridgeburn ? (d.burned || 0) : 0,
+            1);
         } else {
           maxVal = Math.max(maxVal, d.count || 0, d.encrypted_count || 0, d.rejected_count || 0, 1);
         }
@@ -852,7 +900,7 @@
 
       let T, gridVals;
       let txVertScale = 1;
-      if (activeSection === 'users' || activeSection === 'txs') {
+      if (activeSection === 'users' || activeSection === 'txs' || activeSection === 'bridge') {
         T = v => maxVal > 0 ? Math.sqrt(Math.max(0, v) / maxVal) : 0;
         gridVals = [0];
         for (let k = 1; k <= 4; k++) {
@@ -944,6 +992,30 @@
           ctx.fillRect(rx, filtTop, Math.max(1, rw), fhDraw);
         }
 
+        if (activeSection === 'bridge') {
+          const burnH = vis.bridgeburn ? Math.max(0, Math.round(T(d.burned || 0) * cH)) : 0;
+          const mintH = vis.bridgemint ? Math.max(0, Math.round(T(d.minted || 0) * cH)) : 0;
+          if (burnH >= mintH) {
+            if (burnH > 0) {
+              ctx.fillStyle = (i === hoveredIdx) ? '#516E9A' : '#3B567F';
+              ctx.fillRect(rx, PT + cH - burnH, rw, burnH);
+            }
+            if (mintH > 0) {
+              ctx.fillStyle = (i === hoveredIdx) ? '#C0C6D0' : '#8C9DB6';
+              ctx.fillRect(rx, PT + cH - mintH, rw, mintH);
+            }
+          } else {
+            if (mintH > 0) {
+              ctx.fillStyle = (i === hoveredIdx) ? '#C0C6D0' : '#8C9DB6';
+              ctx.fillRect(rx, PT + cH - mintH, rw, mintH);
+            }
+            if (burnH > 0) {
+              ctx.fillStyle = (i === hoveredIdx) ? '#516E9A' : '#3B567F';
+              ctx.fillRect(rx, PT + cH - burnH, rw, burnH);
+            }
+          }
+        }
+
         barRects.push({ x: bx, w: barW + gap, idx: i });
       });
 
@@ -983,15 +1055,19 @@
         const rejenc = d.rejected_encrypted_count || 0;
         const fil = d.filtered_count || 0;
         const filenc = d.filtered_encrypted_count || 0;
-        const body = activeSection === 'users'
-          ? 'unique accounts: ' + d.count.toLocaleString() + (neu > 0 ? '<br>new accounts: ' + neu.toLocaleString() : '')
-          : activeSection === 'revenue'
-            ? 'revenue: ' + d.count.toLocaleString(undefined, { maximumFractionDigits: 3 }) + ' OCT<br>txs: ' + (d.tx_count || 0).toLocaleString()
-            : 'confirmed txs: ' + d.count.toLocaleString() + '<br>real: ' + ((d.count || 0) - fil).toLocaleString() + '<br>vol: ' + d.volume.toLocaleString(undefined, { maximumFractionDigits: 3 }) + ' OCT'
-            + (enc > 0 ? '<br>encrypted txs: ' + enc.toLocaleString() + '<br>encrypted vol: ' + evol.toLocaleString(undefined, { maximumFractionDigits: 3 }) + ' OCT' : '')
-            + (fil > 0 ? '<br>filtered: ' + fil.toLocaleString() + (filenc > 0 ? '<br>filtered encrypted: ' + filenc.toLocaleString() : '') : '')
-            + (rej > 0 ? '<br>rejected txs: ' + rej.toLocaleString() : '')
-            + (rejenc > 0 ? '<br>rejected encrypted txs: ' + rejenc.toLocaleString() : '');
+        const fmt3 = { maximumFractionDigits: 3 };
+        const body = activeSection === 'bridge'
+          ? 'bridged-out (oct to eth): ' + (d.minted || 0).toLocaleString(undefined, fmt3) + ' OCT'
+            + '<br>bridged-in (eth to oct): ' + (d.burned || 0).toLocaleString(undefined, fmt3) + ' OCT'
+          : activeSection === 'users'
+            ? 'unique accounts: ' + d.count.toLocaleString() + (neu > 0 ? '<br>new accounts: ' + neu.toLocaleString() : '')
+            : activeSection === 'revenue'
+              ? 'revenue: ' + d.count.toLocaleString(undefined, fmt3) + ' OCT<br>txs: ' + (d.tx_count || 0).toLocaleString()
+              : 'confirmed txs: ' + d.count.toLocaleString() + '<br>real: ' + ((d.count || 0) - fil).toLocaleString() + '<br>vol: ' + d.volume.toLocaleString(undefined, fmt3) + ' OCT'
+              + (enc > 0 ? '<br>encrypted txs: ' + enc.toLocaleString() + '<br>encrypted vol: ' + evol.toLocaleString(undefined, fmt3) + ' OCT' : '')
+              + (fil > 0 ? '<br>filtered: ' + fil.toLocaleString() + (filenc > 0 ? '<br>filtered encrypted: ' + filenc.toLocaleString() : '') : '')
+              + (rej > 0 ? '<br>rejected txs: ' + rej.toLocaleString() : '')
+              + (rejenc > 0 ? '<br>rejected encrypted txs: ' + rejenc.toLocaleString() : '');
         tooltip.innerHTML = '<b>' + d.bucket + '</b><br>' + body;
         const tx = Math.min(e.clientX - wr.left + 14, wr.width - 165);
         const ty = Math.max(e.clientY - wr.top - 14, 4);
@@ -1087,10 +1163,11 @@
       activeSection = sec;
       document.querySelectorAll('.section-bar button').forEach(b => b.classList.remove('active'));
       document.getElementById('sec-' + sec).classList.add('active');
-      document.getElementById('legend-bar').classList.toggle('show', sec !== 'revenue' ? (sec === 'txs' || sec === 'users') : true);
+      document.getElementById('legend-bar').classList.toggle('show', true);
       document.getElementById('leg-set-txs').style.display = sec === 'txs' ? 'flex' : 'none';
       document.getElementById('leg-set-users').style.display = sec === 'users' ? 'flex' : 'none';
       document.getElementById('leg-set-revenue').style.display = sec === 'revenue' ? 'flex' : 'none';
+      document.getElementById('leg-set-bridge').style.display = sec === 'bridge' ? 'flex' : 'none';
       if (sec === 'revenue') renderValidatorLine();
       await applyChartState();
     }
@@ -1149,6 +1226,12 @@
         const revCharts = p.revenue_charts && p.revenue_charts.DAY;
         const totalRev = revCharts ? revCharts.reduce((a, d) => a + d.count, 0) : 0;
         document.getElementById('st-revenue').textContent = totalRev.toLocaleString(undefined, { maximumFractionDigits: 2 });
+        const bridge = p.bridge;
+        const fmtOct = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+        document.getElementById('st-bridge-mint').textContent =
+          bridge ? (bridge.total_minted_octr || 0).toLocaleString(undefined, fmtOct) : '—';
+        document.getElementById('st-bridge-burn').textContent =
+          bridge ? (bridge.total_burned_octr || 0).toLocaleString(undefined, fmtOct) : '—';
       } catch (_) {
         ['st-epoch', 'st-txs', 'st-accounts', 'st-volume', 'st-supply', 'st-enc-supply', 'st-revenue'].forEach(function (id) {
           document.getElementById(id).textContent = '\u2014';
