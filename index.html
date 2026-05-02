@@ -50,20 +50,15 @@
       color: #2B3A52
     }
 
-    .net-switch {
+    .hdr-github {
       font-size: 11px;
-      color: #8C9DB6;
-      background: none;
-      border: 0px solid #D0D7E2;
-      padding: 3px 8px;
-      cursor: pointer;
       letter-spacing: 0.5px;
-      display: flex;
-      align-items: center
+      color: #8C9DB6;
+      text-decoration: none;
+      font-weight: 700;
     }
 
-    .net-switch:hover {
-      border-color: #8C9DB6;
+    .hdr-github:hover {
       color: #3B567F
     }
 
@@ -531,9 +526,7 @@
     <div class="octra-stats">
     <div class="hdr">
       <h1>octra stats</h1>
-      <button class="net-switch" id="net-switch" data-net="mainnet" onclick="switchNetwork()">
-        <span id="net-label">current network: mainnet</span>
-      </button>
+      <a class="hdr-github" href="https://github.com/0x02937/octra_data_website" target="_blank" rel="noopener noreferrer">Github repo</a>
     </div>
     <div class="stats-row">
       <div class="stat-box">
@@ -698,29 +691,7 @@
     </div>
   </div>
   <script>
-    let activeNetwork = 'mainnet';
-    const STATS_URLS = {
-      mainnet: 'https://storage.googleapis.com/octra-data/mainnet/stats.json',
-      devnet: 'https://storage.googleapis.com/octra-data/devnet/stats.json'
-    };
-
-    function switchNetwork() {
-      activeNetwork = activeNetwork === 'mainnet' ? 'devnet' : 'mainnet';
-      const btn = document.getElementById('net-switch');
-      btn.setAttribute('data-net', activeNetwork);
-      document.getElementById('net-label').textContent = 'current network: ' + activeNetwork;
-      document.getElementById('footer-net').textContent = 'octra-data.' + activeNetwork + ' · bigquery';
-      document.title = 'octra stats | ' + activeNetwork;
-      cachedPayload = null;
-      document.getElementById('leg-val-prefix').textContent = 'validators: …';
-      document.getElementById('leg-val-addr').textContent = '';
-      ['st-epoch', 'st-txs', 'st-accounts', 'st-volume', 'st-supply', 'st-enc-supply', 'st-revenue'].forEach(function (id) {
-        document.getElementById(id).textContent = '...';
-      });
-      document.getElementById('last-updated').textContent = '';
-      loadStats();
-      applyChartState();
-    }
+    const STATS_URL = 'https://storage.googleapis.com/octra-data/mainnet/stats.json';
 
     let cachedPayload = null;
     let activeSection = 'txs';
@@ -731,12 +702,12 @@
 
     async function loadPayload() {
       if (cachedPayload) return cachedPayload;
-      const res = await fetch(STATS_URLS[activeNetwork]);
+      const res = await fetch(STATS_URL);
       if (!res.ok) throw new Error('HTTP ' + res.status);
       cachedPayload = await res.json();
 
       // Manual adjustment for bugged RPC revenue
-      if (activeNetwork === 'mainnet' && cachedPayload.revenue_charts) {
+      if (cachedPayload.revenue_charts) {
         const fixes = {
           DAY: {
             '2026-02-26': 2 * 999.999,
