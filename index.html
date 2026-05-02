@@ -28,7 +28,7 @@
 
     .wrap {
       width: 100%;
-      max-width: 1400px;
+      max-width: 1050px;
       background: #fff;
       border: 0px solid #D0D7E2;
       overflow: hidden;
@@ -478,6 +478,27 @@
       color: #3B567F
     } */
 
+    .lb-table th.col-sortable {
+      cursor: pointer;
+      user-select: none
+    }
+
+    .lb-table th.col-sortable:hover {
+      color: #3B567F
+    }
+
+    .lb-table th.col-sort-active {
+      color: #3B567F
+    }
+
+    .sort-arrow {
+      visibility: hidden
+    }
+
+    .col-sort-active .sort-arrow {
+      visibility: visible
+    }
+
     @media(max-width:600px) {
       body {
         padding: 0;
@@ -543,14 +564,6 @@
       <div class="stat-box">
         <div class="lbl">total revenue (oct)</div>
         <div class="val" id="st-revenue">...</div>
-      </div>
-      <div class="stat-box">
-        <div class="lbl">bridged to eth (oct)</div>
-        <div class="val" id="st-bridge-mint">—</div>
-      </div>
-      <div class="stat-box">
-        <div class="lbl">bridged to octra (oct)</div>
-        <div class="val" id="st-bridge-burn">—</div>
       </div>
     </div>
     </div>
@@ -641,9 +654,11 @@
       <div class="lb-tabs">
         <button id="lb-tab-balances" class="active" onclick="setLbTab('balances')">top 100 by balance</button>
         <button id="lb-tab-txs" onclick="setLbTab('txs')">top 100 by tx count</button>
+        <button id="lb-tab-bridge" onclick="setLbTab('bridge')">bridge wallets</button>
+        <button id="lb-tab-dex" onclick="setLbTab('dex')">top traders</button>
       </div>
       <div class="lb-content" id="lb-content">
-        <table class="lb-table">
+        <table class="lb-table" id="lb-main-table">
           <thead>
             <tr>
               <th class="col-rank">#</th>
@@ -655,6 +670,37 @@
           <tbody id="lb-tbody">
             <tr>
               <td colspan="4" style="text-align:center;padding:20px;color:#8C9DB6">loading...</td>
+            </tr>
+          </tbody>
+        </table>
+        <table class="lb-table" id="lb-bridge-table" style="display:none">
+          <thead>
+            <tr>
+              <th class="col-rank">#</th>
+              <th class="col-addr">eth address</th>
+              <th class="col-val">bridged out (oct)</th>
+              <th class="col-val">bridged in (oct)</th>
+            </tr>
+          </thead>
+          <tbody id="lb-bridge-tbody">
+            <tr>
+              <td colspan="4" style="text-align:center;padding:20px;color:#8C9DB6">loading...</td>
+            </tr>
+          </tbody>
+        </table>
+        <table class="lb-table" id="lb-dex-table" style="display:none;table-layout:fixed">
+          <thead>
+            <tr>
+              <th class="col-rank" style="width:40px">#</th>
+              <th class="col-addr">eth address</th>
+              <th id="lb-dex-col-sold" class="col-val col-sortable" style="width:20%" onclick="setDexSort('sold')">woct sold<span class="sort-arrow" id="dex-arrow-sold"> ▾</span></th>
+              <th id="lb-dex-col-bought" class="col-val col-sortable" style="width:20%" onclick="setDexSort('bought')">woct bought<span class="sort-arrow" id="dex-arrow-bought"> ▾</span></th>
+              <th id="lb-dex-col-swaps" class="col-val col-sortable" style="width:20%" onclick="setDexSort('swaps')">swaps<span class="sort-arrow" id="dex-arrow-swaps"> ▾</span></th>
+            </tr>
+          </thead>
+          <tbody id="lb-dex-tbody">
+            <tr>
+              <td colspan="5" style="text-align:center;padding:20px;color:#8C9DB6">loading...</td>
             </tr>
           </tbody>
         </table>
@@ -686,8 +732,6 @@
       ['st-epoch', 'st-txs', 'st-accounts', 'st-volume', 'st-supply', 'st-enc-supply', 'st-revenue'].forEach(function (id) {
         document.getElementById(id).textContent = '...';
       });
-      document.getElementById('st-bridge-mint').textContent = '—';
-      document.getElementById('st-bridge-burn').textContent = '—';
       document.getElementById('last-updated').textContent = '';
       loadStats();
       applyChartState();
@@ -698,6 +742,7 @@
     let activeTf = 'WEEK';
     let activeTimeRange = 'LAST_MONTH';
     let activeLbTab = 'balances';
+    let activeDexSort = 'sold';
 
     async function loadPayload() {
       if (cachedPayload) return cachedPayload;
@@ -1101,6 +1146,68 @@
     }
 
     function renderLeaderboard() {
+      const isMainTab = activeLbTab === 'balances' || activeLbTab === 'txs';
+      document.getElementById('lb-main-table').style.display   = isMainTab ? '' : 'none';
+      document.getElementById('lb-bridge-table').style.display = activeLbTab === 'bridge' ? '' : 'none';
+      document.getElementById('lb-dex-table').style.display    = activeLbTab === 'dex' ? '' : 'none';
+
+      if (activeLbTab === 'bridge') {
+        const bridgeTbody = document.getElementById('lb-bridge-tbody');
+        const wallets = cachedPayload && cachedPayload.bridge && cachedPayload.bridge.wallets;
+        if (!wallets || wallets.length === 0) {
+          bridgeTbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:20px;color:#8C9DB6">no bridge wallet data</td></tr>';
+          return;
+        }
+        const fmt = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+        let html = '';
+        wallets.forEach((row, i) => {
+          const addrShort = window.innerWidth <= 600 ? row.address.slice(0, 10) + '...' + row.address.slice(-8) : row.address;
+          html += `<tr>
+        <td class="col-rank">${i + 1}</td>
+        <td class="col-addr"><a href="https://etherscan.io/address/${row.address}" target="_blank">${addrShort}</a></td>
+        <td class="col-val">${row.bridged_out.toLocaleString(undefined, fmt)}</td>
+        <td class="col-val">${row.bridged_in.toLocaleString(undefined, fmt)}</td>
+      </tr>`;
+        });
+        bridgeTbody.innerHTML = html;
+        return;
+      }
+
+      if (activeLbTab === 'dex') {
+        const dexTbody = document.getElementById('lb-dex-tbody');
+        const sellers = (cachedPayload && cachedPayload.dex && cachedPayload.dex.top_sellers) || [];
+        const buyers  = (cachedPayload && cachedPayload.dex && cachedPayload.dex.top_buyers)  || [];
+        const map = new Map();
+        for (const r of sellers) map.set(r.address, { address: r.address, sold: r.sold, bought: r.bought, swaps: r.swaps });
+        for (const r of buyers) {
+          if (!map.has(r.address)) map.set(r.address, { address: r.address, sold: r.sold, bought: r.bought, swaps: r.swaps });
+        }
+        const list = Array.from(map.values()).sort((a, b) => b[activeDexSort] - a[activeDexSort]);
+
+        ['sold', 'bought', 'swaps'].forEach(function (col) {
+          document.getElementById('lb-dex-col-' + col).classList.toggle('col-sort-active', col === activeDexSort);
+        });
+
+        if (list.length === 0) {
+          dexTbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:20px;color:#8C9DB6">no dex data</td></tr>';
+          return;
+        }
+        const fmt = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+        let html = '';
+        list.forEach((row, i) => {
+          const addrShort = window.innerWidth <= 600 ? row.address.slice(0, 10) + '...' + row.address.slice(-8) : row.address;
+          html += `<tr>
+        <td class="col-rank">${i + 1}</td>
+        <td class="col-addr"><a href="https://etherscan.io/address/${row.address}" target="_blank">${addrShort}</a></td>
+        <td class="col-val">${row.sold.toLocaleString(undefined, fmt)}</td>
+        <td class="col-val">${row.bought.toLocaleString(undefined, fmt)}</td>
+        <td class="col-val">${row.swaps.toLocaleString()}</td>
+      </tr>`;
+        });
+        dexTbody.innerHTML = html;
+        return;
+      }
+
       const tbody = document.getElementById('lb-tbody');
       const sortCol = document.getElementById('lb-sort-col');
 
@@ -1134,10 +1241,16 @@
       tbody.innerHTML = html;
     }
 
+    function setDexSort(col) {
+      activeDexSort = col;
+      renderLeaderboard();
+    }
+
     function setLbTab(tab) {
       activeLbTab = tab;
-      document.getElementById('lb-tab-balances').classList.toggle('active', tab === 'balances');
-      document.getElementById('lb-tab-txs').classList.toggle('active', tab === 'txs');
+      ['balances', 'txs', 'bridge', 'dex'].forEach(function (id) {
+        document.getElementById('lb-tab-' + id).classList.toggle('active', tab === id);
+      });
       renderLeaderboard();
     }
 
@@ -1226,12 +1339,6 @@
         const revCharts = p.revenue_charts && p.revenue_charts.DAY;
         const totalRev = revCharts ? revCharts.reduce((a, d) => a + d.count, 0) : 0;
         document.getElementById('st-revenue').textContent = totalRev.toLocaleString(undefined, { maximumFractionDigits: 2 });
-        const bridge = p.bridge;
-        const fmtOct = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
-        document.getElementById('st-bridge-mint').textContent =
-          bridge ? (bridge.total_minted_octr || 0).toLocaleString(undefined, fmtOct) : '—';
-        document.getElementById('st-bridge-burn').textContent =
-          bridge ? (bridge.total_burned_octr || 0).toLocaleString(undefined, fmtOct) : '—';
       } catch (_) {
         ['st-epoch', 'st-txs', 'st-accounts', 'st-volume', 'st-supply', 'st-enc-supply', 'st-revenue'].forEach(function (id) {
           document.getElementById(id).textContent = '\u2014';
