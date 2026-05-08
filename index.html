@@ -70,12 +70,12 @@
 
     .stats-row {
       display: flex;
+      background: #E5E9EF;
       border-bottom: 0px solid #D0D7E2
     }
 
     .stat-box {
       flex: 1;
-      background: #E5E9EF;
       border-right: 0px solid #D0D7E2;
       padding: 8px 14px
     }
@@ -542,7 +542,19 @@
   
       .chart-controls-panel {
         justify-content: flex-start;
-        padding: 10px 12px;
+        padding: 6px 10px;
+        gap: 4px;
+      }
+      
+      .tf-bar,
+      .range-bar {
+        gap: 2px;
+      }
+
+      .tf-bar button,
+      .range-bar button {
+        min-height: auto;
+        padding: 2px 4px;
       }
   
       .chart-wrap {
@@ -558,21 +570,6 @@
       .legend-bar>div {
         justify-content: flex-start;
         min-width: max-content;
-      }
-  
-      .lb-tabs {
-        overflow-x: auto;
-        scrollbar-width: none;
-      }
-  
-      .lb-tabs::-webkit-scrollbar {
-        display: none;
-      }
-  
-      .lb-tabs button {
-        flex: 0 0 auto;
-        white-space: nowrap;
-        padding: 10px 14px;
       }
   
       .lb-content {
